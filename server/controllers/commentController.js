@@ -33,13 +33,14 @@ exports.addComment = async (req, res) => {
     await awardXP(req.user._id, 5);
     // Notify idea author (if someone else commented)
 if (idea.author.toString() !== req.user._id.toString()) {
-  await Notification.create({
+    const notif = await Notification.create({
     recipient: idea.author,
     sender: req.user._id,
     type: 'comment',
     idea: idea._id,
     message: `${req.user.username} commented on "${idea.title}"`,
   });
+  req.io.to(`user:${notif.recipient}`).emit('newNotification', notif);
 }
 
 // Notify any @mentioned users
@@ -48,13 +49,14 @@ if (mentions.length > 0) {
   const mentionedUsers = await User.find({ username: { $in: mentions } }).select('_id');
   for (const target of mentionedUsers) {
     if (target._id.toString() !== req.user._id.toString()) {
-      await Notification.create({
+      const notif = await Notification.create({
         recipient: target._id,
         sender: req.user._id,
         type: 'mention',
         idea: idea._id,
         message: `${req.user.username} mentioned you in a comment on "${idea.title}"`,
       });
+      req.io.to(`user:${notif.recipient}`).emit('newNotification', notif);
     }
   }
 }
@@ -63,6 +65,7 @@ if (mentions.length > 0) {
       'author',
       'username profilePicture level badges'
     );
+    req.io.to(`idea:${ideaId}`).emit('newComment', populatedComment);
 
     res.status(201).json({
       success: true,

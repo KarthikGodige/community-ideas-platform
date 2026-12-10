@@ -3,6 +3,8 @@ const http = require('http');
 const { Server } = require('socket.io');
 const mongoose = require('mongoose');
 const cors = require('cors');
+const path = require('path');
+const fs = require('fs');
 require('dotenv').config();
 
 const app = express();
@@ -23,6 +25,11 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json());
+const uploadsDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+app.use('/uploads', express.static(uploadsDir));
 
 // Pass `io` instance to all routes via request object
 app.use((req, res, next) => {
@@ -41,6 +48,8 @@ app.use('/api/users', require('./routes/userRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/leaderboard', require('./routes/leaderboardRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
+app.use('/api/upload', require('./routes/uploadRoutes'));
+app.use('/api/ai', require('./routes/aiRoutes'));
 
 // 4. Health Check Route
 app.get('/api/health', (req, res) => {
@@ -49,7 +58,21 @@ app.get('/api/health', (req, res) => {
 
 // 5. Real-time Socket.io Connection Handler
 io.on('connection', (socket) => {
-  console.log(`⚡ Client connected via WebSocket: ${socket.id}`);
+  console.log(`⚡ Client connected: ${socket.id}`);
+
+  // Personal room for real-time notifications & XP updates
+  socket.on('joinUserRoom', (userId) => {
+    if (userId) socket.join(`user:${userId}`);
+  });
+
+  // Idea room for live comments & instant like counts
+  socket.on('joinIdeaRoom', (ideaId) => {
+    if (ideaId) socket.join(`idea:${ideaId}`);
+  });
+
+  socket.on('leaveIdeaRoom', (ideaId) => {
+    if (ideaId) socket.leave(`idea:${ideaId}`);
+  });
 
   socket.on('disconnect', () => {
     console.log(`🔌 Client disconnected: ${socket.id}`);

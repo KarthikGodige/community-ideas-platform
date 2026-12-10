@@ -99,12 +99,13 @@ exports.toggleFollow = async (req, res) => {
         targetUser.badges.push('Community Leader');
       }
 
-      await Notification.create({
+      const notif = await Notification.create({
         recipient: targetUser._id,
         sender: currentUser._id,
         type: 'follow',
         message: `${currentUser.username} started following you`,
       });
+      req.io.to(`user:${targetUser._id}`).emit('newNotification', notif);
     }
 
     await Promise.all([currentUser.save(), targetUser.save()]);

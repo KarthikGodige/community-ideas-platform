@@ -214,11 +214,25 @@ exports.toggleLike = async (req, res) => {
         idea: idea._id,
         message: `${req.user.username} liked your idea "${idea.title}"`,
     });
+    if (!isSelfLike) {
+  const notif = await Notification.create({
+    recipient: idea.author,
+    sender: req.user._id,
+    type: 'like',
+    idea: idea._id,
+    message: `${req.user.username} liked your idea "${idea.title}"`,
+  });
+  req.io.to(`user:${idea.author}`).emit('newNotification', notif);
+}
 }
     }
 
     idea.trendingScore = calculateTrendingScore(idea);
     await idea.save();
+    req.io.to(`idea:${idea._id}`).emit('ideaLiked', {
+    ideaId: idea._id,
+    likesCount: idea.likes.length,
+    });
 
     res.status(200).json({
       success: true,
