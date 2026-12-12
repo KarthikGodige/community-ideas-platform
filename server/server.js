@@ -10,21 +10,29 @@ require('dotenv').config();
 const app = express();
 const server = http.createServer(app);
 
-// 1. Configure Socket.io with CORS
-const io = new Server(server, {
-  cors: {
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
-    credentials: true,
-  },
-});
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((url) => url.trim().replace(/\/$/, ''));
 
-// 2. Middlewares
-app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin.replace(/\/$/, ''))) {
+      callback(null, true);
+    } else {
+      callback(new Error(`CORS blocked: ${origin}`));
+    }
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE'],
   credentials: true,
-}));
+};
+
+// 1. Configure Socket.io with CORS
+const io = new Server(server, { cors: corsOptions });
+
+// 2. Middlewares (MUST be before routes)
+app.use(cors(corsOptions));
 app.use(express.json());
+
 const uploadsDir = path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
@@ -37,10 +45,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// 3. Routes (MUST be after `const app = express()` and `express.json()`)
-app.use('/api/auth', require('./routes/authRoutes'));
-app.use('/api/ideas', require('./routes/ideaRoutes'));
-app.use('/api/users', require('./routes/userRoutes'));
+// 3. Routes
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/ideas', require('./routes/ideaRoutes'));
 app.use('/api/comments', require('./routes/commentRoutes'));
@@ -60,12 +65,10 @@ app.get('/api/health', (req, res) => {
 io.on('connection', (socket) => {
   console.log(`⚡ Client connected: ${socket.id}`);
 
-  // Personal room for real-time notifications & XP updates
   socket.on('joinUserRoom', (userId) => {
     if (userId) socket.join(`user:${userId}`);
   });
 
-  // Idea room for live comments & instant like counts
   socket.on('joinIdeaRoom', (ideaId) => {
     if (ideaId) socket.join(`idea:${ideaId}`);
   });

@@ -1,0 +1,16 @@
+{
+  "name": "IdeaSpark — Community Ideas Platform",
+  "short_name": "IdeaSpark",
+  "description": "Share student innovations, collaborate in real time, and earn XP & badges.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
